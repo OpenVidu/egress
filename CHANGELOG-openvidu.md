@@ -24,6 +24,14 @@ The changes of the upstream project are listed in its GitHub releases.
   Chrome window in the background, on a display of its own, and closes it 2 seconds later. That Chrome resolves no host name, so it
   makes no request to the network.
 
+### Fixed
+
+- An egress that records the tracks themselves (Participant Egress, an audio-only Room Composite, an egress of selected media) no longer
+  starts 3 seconds late and without the first 0.8 seconds of its tracks. It subscribes to its tracks while it connects to the Room, and a
+  track subscribed before the connection was complete was not counted, so the egress waited 3 seconds for it and then dropped the
+  packets that had waited too long. It happened with the mediasoup engine, whose media arrives within milliseconds of the connection:
+  to about one of these egresses in ten in our tests.
+
 ## 3.10.0
 
 ### Added

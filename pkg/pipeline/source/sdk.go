@@ -273,6 +273,15 @@ func (s *SDKSource) joinRoom() error {
 	}
 
 	logger.Debugw("connecting to room")
+
+	// BEGIN OPENVIDU BLOCK
+	// the tracks that are subscribed before the wait for them starts are counted too (openvidu_early_subscriptions.go)
+	if cb.OnTrackPublished != nil {
+		s.awaitSubscriptionsFromNow()
+		defer s.stopAwaitingTracks()
+	}
+	// END OPENVIDU BLOCK
+
 	room, err := lksdk.ConnectToRoomWithToken(s.WsUrl, s.Token, cb, lksdk.WithAutoSubscribe(false))
 	if err != nil {
 		return err
@@ -352,6 +361,12 @@ func (s *SDKSource) joinRoom() error {
 }
 
 func (s *SDKSource) startAwaitingTracks(expectedCount int) <-chan subscriptionResult {
+	// BEGIN OPENVIDU BLOCK
+	if ch := s.earlySubscriptionResults(); ch != nil {
+		return ch
+	}
+	// END OPENVIDU BLOCK
+
 	ch := make(chan subscriptionResult, expectedCount)
 	s.initResultChan.Store(&ch)
 	return ch
