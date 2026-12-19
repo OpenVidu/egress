@@ -1,0 +1,91 @@
+// Dependencies of OpenVidu/egress: which ones are updated, and how.
+//
+// The central dependency automation of OpenVidu runs Renovate with this file. The Renovate and
+// Dependabot apps of GitHub do not read it, and the automation does not read renovate.json,
+// which is LiveKit's. Every dependency has one of these types, in `dependencyDashboardCategory`:
+//
+//   1 production    ends inside an artifact that OpenVidu ships: the openvidu/egress image
+//   2 manual        new versions are only reported: a person starts the update. None here
+//   3 development   everything else. New versions are merged on their own when the tests pass
+//
+// This repository is a fork of livekit/egress. What LiveKit brings (most of go.mod, the
+// workflows, the GStreamer and Node versions, the template's packages) moves when the fork is
+// synced with a LiveKit release, so the first rule leaves everything out and the next ones
+// bring back what OpenVidu adds, and what OpenVidu keeps current between syncs because it ends
+// in our image: the Go that builds egress (.go-version) and Chrome. A sync that conflicts on
+// those takes the higher version.
+//
+// Major versions are only reported, whatever the type. A dependency that matches no rule has
+// no type, and the automation reports it.
+//
+// The last rule that matches a dependency wins.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  // The automation reads .go-version with a manager of its own, shared by the forks of LiveKit.
+  customManagers: [
+    {
+      customType: "regex",
+      description: "The Chrome of `mage build`, which must be the one of the Dockerfiles",
+      managerFilePatterns: ["/^magefile\\.go$/"],
+      matchStrings: ["chromiumVersion\\s*=\\s*\"(?<currentValue>\\d+\\.\\d+\\.\\d+\\.\\d+)\""],
+      datasourceTemplate: "docker",
+      depNameTemplate: "livekit/chrome-installer",
+    },
+  ],
+
+  postUpdateOptions: ["gomodTidy"],
+
+  packageRules: [
+    // --- Left out: what LiveKit brings ----------------------------------------------------
+    {
+      description: "Everything, unless a rule below brings it back",
+      matchPackageNames: ["*"],
+      enabled: false,
+    },
+
+    // --- Type 1 ---------------------------------------------------------------------------
+    {
+      description: "The Go that builds egress: .go-version, which the Dockerfiles read",
+      matchManagers: ["custom.regex"],
+      matchFileNames: [".go-version"],
+      matchDepNames: ["golang"],
+      enabled: true,
+      dependencyDashboardCategory: "1 production",
+    },
+    {
+      // In the Dockerfiles of the image, of the tests and of the OSS scanner, and in magefile.go.
+      description: "Chrome, which egress drives to record rooms",
+      matchDepNames: ["livekit/chrome-installer"],
+      enabled: true,
+      dependencyDashboardCategory: "1 production",
+    },
+    {
+      description: "The host CPU monitor, and the storage fork with S3 encryption and Azure managed identities",
+      matchManagers: ["gomod"],
+      matchDepNames: ["github.com/OpenVidu/openvidu-golang-utils", "github.com/OpenVidu/storage"],
+      enabled: true,
+      dependencyDashboardCategory: "1 production",
+    },
+
+    // --- Type 3 ---------------------------------------------------------------------------
+    {
+      // The stage only builds the JavaScript of template-default: Ubuntu does not end in the image.
+      description: "The Ubuntu of the stage that builds the recording template",
+      matchManagers: ["dockerfile"],
+      matchFileNames: ["build/egress/Dockerfile", "build/test/Dockerfile"],
+      matchDepNames: ["ubuntu"],
+      enabled: true,
+      dependencyDashboardCategory: "3 development",
+    },
+
+    // --- Versions -------------------------------------------------------------------------
+    {
+      // Chrome's milestone is read as the minor, so that a new Chrome, every four weeks, is
+      // not a major version.
+      description: "Tags of livekit/chrome-installer: 159.0.8154.58",
+      matchDepNames: ["livekit/chrome-installer"],
+      versioning: "regex:^(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)\\.(?<revision>\\d+)$",
+    },
+  ],
+}
